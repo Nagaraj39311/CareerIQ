@@ -1,9 +1,8 @@
+const DEFAULT_API_URL = "https://careeriq-2dqa.onrender.com";
 const configuredApiUrl = document.querySelector('meta[name="careeriq-api-url"]')?.content
   || localStorage.getItem("careeriq_api_url")
-  || (["localhost", "127.0.0.1"].includes(location.hostname)
-    ? "http://127.0.0.1:8000"
-    : "");
-const API_URL = configuredApiUrl.replace(/\/$/, "");
+  || DEFAULT_API_URL;
+const API_URL = configuredApiUrl.trim().replace(/\/+$/, "");
 
 function escapeHtml(value) {
   return String(value ?? "").replace(/[&<>"']/g, character => ({
@@ -22,7 +21,9 @@ async function api(path, options = {}) {
   const token = localStorage.getItem("careeriq_token");
   const headers = options.headers ? new Headers(options.headers) : new Headers();
   if (token) headers.set("Authorization", `Bearer ${token}`);
-  if (!(options.body instanceof FormData) && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
+  if (options.body && !(options.body instanceof FormData) && !headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json");
+  }
   const response = await fetch(API_URL + path, { ...options, headers });
   const text = await response.text();
   let data = {};

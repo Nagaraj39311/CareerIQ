@@ -3,10 +3,11 @@ from collections import OrderedDict, deque
 from time import monotonic
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from sqlalchemy import text
+from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from app.config import settings
 from app.database import engine
+from app.models.models import User
 from app.routes import auth, profile, resume, jobs, skills, roadmap, interview, projects, assistant, admin, dashboard
 from app.services.resume_service import MAX_RESUME_SIZE_BYTES
 
@@ -174,7 +175,7 @@ def health():
 def readiness():
     try:
         with engine.connect() as connection:
-            connection.execute(text("SELECT 1"))
+            connection.execute(select(User.id).limit(1))
     except SQLAlchemyError as exc:
         raise HTTPException(status_code=503, detail="Database is not ready") from exc
     return {"status": "ready"}

@@ -2,8 +2,12 @@ import uuid
 from pathlib import Path
 
 from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
+
 from app.main import app
-from app.database import SessionLocal
+from app.database import SessionLocal, get_db
 from app.models.models import Job, Resume
 
 client = TestClient(app)
@@ -19,6 +23,84 @@ def test_readiness_checks_database():
     response = client.get("/ready")
     assert response.status_code == 200
     assert response.json()["status"] == "ready"
+
+
+def test_readiness_fails_when_users_table_is_missing(monkeypatch):
+    incomplete_engine = create_engine("sqlite://", poolclass=StaticPool)
+    monkeypatch.setattr("app.main.engine", incomplete_engine)
+
+    try:
+        response = client.get("/ready")
+    finally:
+        incomplete_engine.dispose()
+
+    assert response.status_code == 503
+    assert response.json()["detail"] == "Database is not ready"
+
+
+def test_login_with_valid_credentials():
+    email = f"auth-valid-{uuid.uuid4().hex}@example.com"
+    registered = client.post(
+        "/auth/register",
+        json={"name": "Auth Test Student", "email": email, "password": "strongpass123"},
+    )
+    assert registered.status_code == 200
+
+    response = client.post(
+        "/auth/login",
+        json={"email": email, "password": "strongpass123"},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["access_token"]
+
+
+def test_login_with_invalid_credentials():
+    email = f"auth-invalid-{uuid.uuid4().hex}@example.com"
+    registered = client.post(
+        "/auth/register",
+        json={"name": "Auth Test Student", "email": email, "password": "strongpass123"},
+    )
+    assert registered.status_code == 200
+
+    response = client.post(
+        "/auth/login",
+        json={"email": email, "password": "incorrect-test-password"},
+    )
+
+    assert response.status_code == 401
+    assert response.json()["detail"] == "Incorrect email or password"
+
+
+def test_login_database_error_returns_service_unavailable():
+    broken_engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    broken_session = sessionmaker(autocommit=False, autoflush=False, bind=broken_engine)
+
+    def get_db_without_schema():
+        db = broken_session()
+        try:
+            yield db
+        finally:
+            db.close()
+
+    app.dependency_overrides[get_db] = get_db_without_schema
+    try:
+        response = client.post(
+            "/auth/login",
+            json={"email": "schema-check@example.com", "password": "invalid-test-password"},
+            headers={"Origin": "http://127.0.0.1:5501"},
+        )
+    finally:
+        app.dependency_overrides.pop(get_db, None)
+        broken_engine.dispose()
+
+    assert response.status_code == 503
+    assert response.json()["detail"] == "Authentication service is temporarily unavailable"
+    assert response.headers["access-control-allow-origin"] == "http://127.0.0.1:5501"
 
 
 def test_resume_history_can_be_deleted_with_its_file():

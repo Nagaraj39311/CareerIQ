@@ -43,9 +43,15 @@ The repository includes `backend/render.yaml`.
 2. Create a Render Blueprint from the repository.
 3. Set `DATABASE_URL`.
 4. Set `CORS_ORIGINS` to the exact frontend origin.
-5. Run `alembic upgrade head` as a release step against the configured database.
+5. Apply the database migration against the configured database before deploying.
 6. Deploy.
 7. Verify `https://<backend-host>/health` and `/ready`.
+
+The included Render start command runs Uvicorn only; it does not apply migrations.
+For a new, empty database, run `alembic upgrade head` from the backend directory.
+For an existing database, take a backup and compare its schema with the initial migration
+before upgrading. If the schema already matches but has no Alembic version record, use
+`alembic stamp head` only after that comparison. Do not stamp a schema that differs.
 
 For manual Render deployment:
 
@@ -76,17 +82,13 @@ Replace compose credentials before any public deployment.
 
 Deploy the `frontend/` directory as static files.
 
-Set the API URL in the browser once:
-
-```javascript
-localStorage.setItem("careeriq_api_url", "https://<backend-host>");
-```
-
-Or add this meta tag to each HTML page before loading scripts:
+The frontend pages that load `js/api.js` have a `careeriq-api-url` meta tag. Set its content to the deployed backend URL:
 
 ```html
-<meta name="careeriq-api-url" content="https://<backend-host>">
+<meta name="careeriq-api-url" content="https://careeriq-2dqa.onrender.com">
 ```
+
+The frontend API client uses this value for all requests; its fallback is the same backend URL. `localStorage.careeriq_api_url` is only used when a page has no API URL meta tag.
 
 Do not place API keys in frontend JavaScript or HTML.
 
@@ -95,7 +97,7 @@ Do not place API keys in frontend JavaScript or HTML.
 Set the backend origin exactly, with no trailing slash:
 
 ```dotenv
-CORS_ORIGINS=https://careeriq.example.com
+CORS_ORIGINS=https://careeriq-frontend-lac.vercel.app
 ```
 
 Multiple origins can be comma-separated:
@@ -106,7 +108,9 @@ CORS_ORIGINS=https://careeriq.example.com,https://www.careeriq.example.com
 
 ## 5. Database Migration
 
-Application startup does not create or alter tables. Run `alembic upgrade head` before deploying new code.
+Application startup does not create or alter tables. `/ready` checks that the `users`
+table is queryable, so it reports 503 when the database connection or auth schema is
+unavailable. Run the required migration before deploying new code.
 The initial migration is a fixed schema snapshot and is intentionally irreversible. For an existing
 database, take a backup and compare its schema with the migration before using `alembic stamp head`;
 stamping is safe only when the schema already matches. If it does not, write and review a reconciliation

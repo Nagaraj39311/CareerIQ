@@ -3,6 +3,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models.models import Resume, User, StudentProfile
@@ -29,7 +30,13 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)):
 
 @router.post("/login", response_model=TokenResponse)
 def login(payload: LoginRequest, db: Session = Depends(get_db)):
-    user = db.scalar(select(User).where(User.email == str(payload.email)))
+    try:
+        user = db.scalar(select(User).where(User.email == str(payload.email)))
+    except SQLAlchemyError as exc:
+        logger.error("Login database lookup failed (%s)", type(exc).__name__)
+        raise HTTPException(
+            503, "Authentication service is temporarily unavailable"
+        ) from exc
     if not user or not verify_password(payload.password, user.hashed_password):
         raise HTTPException(401, "Incorrect email or password")
     return TokenResponse(access_token=create_access_token(str(user.id), user.role), role=user.role)
