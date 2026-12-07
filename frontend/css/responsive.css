@@ -1,0 +1,8 @@
+@media(max-width:900px){
+ .hero{grid-template-columns:1fr;padding:40px 0}.hero h1{font-size:42px}.hero-panel{order:2}.cards{grid-template-columns:repeat(2,1fr)}
+ .app-shell{grid-template-columns:1fr}.sidebar{position:relative;width:100%;height:auto}.sidebar nav{display:grid;grid-template-columns:repeat(3,1fr)}.main{padding:20px}.card-grid{grid-template-columns:1fr}.page-grid{grid-template-columns:1fr 1fr}
+}
+@media(max-width:600px){
+ .navbar{padding:0 20px}.hero h1{font-size:38px}.metric-grid,.cards,.page-grid{grid-template-columns:1fr}.topbar{align-items:flex-start;gap:12px}.sidebar nav{grid-template-columns:repeat(2,1fr)}.container{padding:30px 20px}.auth-card{padding:28px 22px}.message{max-width:88%}
+ .toast{left:16px;right:16px}.skill-editor{grid-template-columns:minmax(0,1fr) 84px 44px}.toolbar{align-items:flex-start}
+}
