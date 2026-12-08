@@ -1,5 +1,5 @@
 from pydantic_settings import BaseSettings, SettingsConfigDict
-from pydantic import model_validator
+from pydantic import field_validator, model_validator
 
 
 DEVELOPMENT_SECRET_KEY = "development-only-secret-change-in-production"
@@ -27,6 +27,17 @@ class Settings(BaseSettings):
     upload_directory: str = "uploads"
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    @field_validator("database_url", mode="before")
+    @classmethod
+    def normalize_database_url(cls, value: str) -> str:
+        url = value.strip() if isinstance(value, str) else value
+        if isinstance(url, str):
+            if url.startswith("postgres://"):
+                return "postgresql+psycopg://" + url.removeprefix("postgres://")
+            if url.startswith("postgresql://"):
+                return "postgresql+psycopg://" + url.removeprefix("postgresql://")
+        return url
 
     @model_validator(mode="after")
     def validate_production_secret(self) -> "Settings":

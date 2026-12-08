@@ -24,7 +24,14 @@ async function api(path, options = {}) {
   if (options.body && !(options.body instanceof FormData) && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
-  const response = await fetch(API_URL + path, { ...options, headers });
+  let response;
+  try {
+    response = await fetch(API_URL + path, { ...options, headers });
+  } catch (error) {
+    throw new Error(
+      `Unable to reach the CareerIQ API. Check your connection and that ${API_URL} is available.`,
+    );
+  }
   const text = await response.text();
   let data = {};
   if (text) {

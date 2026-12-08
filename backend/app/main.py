@@ -80,7 +80,12 @@ allowed_origins = [
 if settings.app_env.strip().lower() not in {"prod", "production"}:
     allowed_origins.extend(
         origin
-        for origin in ("http://localhost:5501", "http://127.0.0.1:5501")
+        for origin in (
+            "http://localhost:5500",
+            "http://127.0.0.1:5500",
+            "http://localhost:5501",
+            "http://127.0.0.1:5501",
+        )
         if origin not in allowed_origins
     )
 app.add_middleware(

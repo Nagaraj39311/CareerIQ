@@ -140,6 +140,21 @@ def test_production_settings_accept_configured_secret():
     assert settings.secret_key == "a" * 48
 
 
+@pytest.mark.parametrize(
+    ("raw_url", "expected_url"),
+    [
+        ("postgres://user:pass@host:5432/careeriq", "postgresql+psycopg://user:pass@host:5432/careeriq"),
+        ("postgresql://user:pass@host:5432/careeriq", "postgresql+psycopg://user:pass@host:5432/careeriq"),
+        ("  postgresql://user:pass@host:5432/careeriq  ", "postgresql+psycopg://user:pass@host:5432/careeriq"),
+        ("postgresql+psycopg://user:pass@host:5432/careeriq", "postgresql+psycopg://user:pass@host:5432/careeriq"),
+        ("sqlite:///./careeriq.db", "sqlite:///./careeriq.db"),
+    ],
+)
+def test_database_url_normalizes_postgres_schemes_to_psycopg(raw_url, expected_url):
+    configured = Settings(database_url=raw_url)
+    assert configured.database_url == expected_url
+
+
 def test_pdf_upload_rejects_oversize_and_removes_partial_file(tmp_path: Path):
     destination = tmp_path / "oversize.pdf"
 
