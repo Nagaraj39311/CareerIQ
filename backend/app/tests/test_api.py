@@ -313,3 +313,29 @@ def test_job_search_paginates_provider_and_local_sources(monkeypatch):
     assert first_page.status_code == second_page.status_code == 200
     assert all(item["source"] == "Adzuna" for item in first_page.json()["results"])
     assert {item["title"] for item in second_page.json()["results"]} == local_titles
+
+
+def test_generated_roadmap_tasks_include_ids_and_can_be_toggled():
+    email = f"roadmap-{uuid.uuid4().hex[:8]}@example.com"
+    client.post(
+        "/auth/register",
+        json={"name": "Roadmap Student", "email": email, "password": "strongpass123"},
+    )
+    login = client.post("/auth/login", json={"email": email, "password": "strongpass123"})
+    headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+
+    generated = client.post("/roadmap/generate", headers=headers, json={"target_role": "Python Backend Developer"})
+    assert generated.status_code == 200
+    tasks = generated.json()["tasks"]
+    assert tasks
+    first_task = tasks[0]
+    assert isinstance(first_task["id"], int)
+    assert first_task["completed"] is False
+
+    toggled = client.patch(
+        f"/roadmap/tasks/{first_task['id']}",
+        headers=headers,
+        json={"completed": True},
+    )
+    assert toggled.status_code == 200
+    assert toggled.json()["completed"] is True

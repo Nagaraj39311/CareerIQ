@@ -22,11 +22,32 @@ def generate_roadmap(payload: RoadmapGenerate, current: User = Depends(get_curre
     roadmap = Roadmap(user_id=current.id, target_role=role, plan=json.dumps(tasks))
     db.add(roadmap)
     db.flush()
+    created_tasks = []
     for task in tasks:
-        db.add(RoadmapTask(roadmap_id=roadmap.id, title=task["title"], description=task["description"], week=task["week"]))
+        row = RoadmapTask(
+            roadmap_id=roadmap.id,
+            title=task["title"],
+            description=task["description"],
+            week=task["week"],
+        )
+        db.add(row)
+        created_tasks.append(row)
     db.commit()
     db.refresh(roadmap)
-    return {"id": roadmap.id, "target_role": role, "tasks": tasks}
+    return {
+        "id": roadmap.id,
+        "target_role": role,
+        "tasks": [
+            {
+                "id": row.id,
+                "title": row.title,
+                "description": row.description,
+                "week": row.week,
+                "completed": row.completed,
+            }
+            for row in created_tasks
+        ],
+    }
 
 
 @router.get("")
